@@ -23,3 +23,25 @@ export function classifyDbProbe({ status, error }: DbProbe): DbHealth {
   // PGRST000–003 та інші помилки без SQLSTATE (4xx): PostgREST не дістав до бази.
   return { db: "down", reason: `status-${status}${code ? `-${code}` : ""}` };
 }
+
+/** Ref проєкту Supabase — перша частина хоста `<ref>.supabase.co`. Не секрет: та сама адреса є в браузері. */
+const SUPABASE_HOST = /^([a-z0-9]+)\.supabase\.(co|in)$/;
+
+/**
+ * WS11: у яку базу ходить цей деплой. Ref береться лише з NEXT_PUBLIC_SUPABASE_URL, тож хибна адреса бази
+ * (не той проєкт чи один змінений символ) видна в /api/health і в журналі smoke. Не адреса Supabase — null.
+ */
+export function supabaseRefFromUrl(url: string | undefined): string | null {
+  if (!url) return null;
+  try {
+    return SUPABASE_HOST.exec(new URL(url).hostname)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** WS11: середовище застосунку зі змінної APP_ENV (на гілці staging VERCEL_ENV теж preview). Немає — null. */
+export function appEnvFrom(value: string | undefined): string | null {
+  const env = value?.trim();
+  return env ? env : null;
+}
