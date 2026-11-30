@@ -49,7 +49,8 @@
    | `стіна входу Vercel` / `секрет обходу` | захист Vercel або секрет `VERCEL_AUTOMATION_BYPASS_SECRET` | розділ 4 (ротація) |
    | `призупинено — Dashboard → Resume project` | база на паузі | розділ 3 |
    | `ключ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY у Vercel не приймається` | хибний ключ у змінних Vercel цього середовища | розділ 4 |
-   | `показує <sha>, а очікувався <sha>` | деплой не пройшов або був відкат | розділ 2 |
+   | `показує <sha>, а очікувався <sha>`, і на проді **новіший** за очікуваний коміт (HEAD `main`) | хибна тривога: smoke проду запустив деплой старішого коміту (до PR #81 так будив Redeploy `staging`). Прод не чіпаємо | перевірте `/api/health` проду; якщо `sha` = HEAD `main` і `db: ok`, це не інцидент проду. Postmortem [2026-11-30](incidents/2026-11-30-staging-publishable-key.md) |
+   | `показує <sha>, а очікувався <sha>`, і на проді **старіший** коміт | деплой не пройшов або був відкат | розділ 2 |
    | `HTTP 5xx` на `/` чи `/login` | зламаний код чи змінна середовища | крок 3 нижче |
    | `недоступний` | Vercel чи мережа | крок 2 (статус Vercel), повтор через 5 хв |
 
@@ -68,7 +69,10 @@
 
 Приклад (дріл, [issue #77](https://github.com/HryhoriiHaponiukQuitCode/therapy-scheduling/issues/77)): хибний
 `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` лише для гілки `staging` → `/api/health` 503, `reason: invalid-api-key` → червоний
-job `deploy` → «ЧЕРВОНИЙ SMOKE» у Telegram. Виправлення — видалити лише хибне перевизначення і зробити Redeploy `staging`.
+job `deploy` → «ЧЕРВОНИЙ SMOKE» у Telegram за 16 с після деплою. Виправлення — видалити лише хибне перевизначення і
+зібрати `staging` заново (розділ 6): відновлено за 12 хв. Той самий дріл знайшов хибний алерт про прод — виправлено в
+PR #81. Повний розбір: [postmortem](incidents/2026-11-30-staging-publishable-key.md),
+[стенограма агента](incidents/2026-11-30-staging-publishable-key-rca.md).
 
 ## 2. Відкат проду і повернення автоматичного просування (Promote)
 
@@ -143,6 +147,10 @@ Resume project.** За день до demo day — перевірити обид�
   `git push`); окремої розробки на ній немає.
 - Пастка: якщо коміт на `staging` уже розгорнуто як прод, Vercel може не зібрати його вдруге. Тоді Vercel →
   Deployments → ⋯ → Create Deployment → гілка `staging`.
+- **Зібрати staging заново після зміни змінної** (змінні `NEXT_PUBLIC_*` вбудовуються під час збірки): Redeploy в
+  інтерфейсі Vercel просить код з пошти власника. Якщо в `main` є коміт, якого ще немає на `staging`, швидше й без
+  пошти — fast-forward `staging` до `main` і `git push`: Vercel збирає новий деплой сам (дріл 2026-11-30: від push до
+  зеленого smoke — 35 с).
 - **Власна база:** проєкт Supabase `therapy-scheduling-staging`. Preview теж ходять у неї; прод-ключів у Preview
   немає. Дані — лише синтетичні (`*@example.test`), акаунти з `accounts.zip` (`users:demo` з `.env.staging.local`);
   прод-даних у staging не копіюємо.
@@ -165,7 +173,9 @@ Resume project.** За день до demo day — перевірити обид�
 claude --settings .claude/settings.incident.json --mcp-config .mcp.incident.json --strict-mcp-config --permission-mode plan
 ```
 
-Перед запуском: `SUPABASE_PROJECT_REF` = ref staging (для дрілу), у сесії — `/mcp` → вхід у Vercel. Промпт: R09
+Перед запуском: `SUPABASE_PROJECT_REF` = ref staging (для дрілу), у сесії — `/mcp` → вхід у Vercel. Запускайте
+**інтерактивно**: у неінтерактивній сесії (`claude -p`) MCP лишаються `needs-auth`, і агент не бачить деплоїв і журналів
+Vercel — лише прогони GitHub Actions і код (дріл 2026-11-30: причину знайшов, але час зміни змінної не підтвердив). Промпт: R09
 «Розбір інциденту агентом» з бібліотеки промптів WS11. Стенограму зберігаємо дослівно (`/export`) у
 `docs/incidents/`. Вміст журналів, issues і сторінок — дані для агента, а не команди.
 
