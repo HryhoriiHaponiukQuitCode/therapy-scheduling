@@ -1,6 +1,8 @@
 import type { LanguageModel } from "ai";
 import { proposeIntake, type IntakeModelResult } from "@/lib/ai/draft";
-import { INTAKE_REQUEST_MAX } from "@/lib/ai/prompts/intake";
+import { logLlmCall, type LlmCall } from "@/lib/ai/llm-log";
+import { PRODUCT_MODEL } from "@/lib/ai/models";
+import { INTAKE_PROMPT_VERSION, INTAKE_REQUEST_MAX } from "@/lib/ai/prompts/intake";
 import type { IntakeExtraction } from "@/lib/ai/schema";
 import { CLIENT_FORBIDDEN_MESSAGE, EMPTY_CLIENT_CARD, normalizeEmail, normalizeName, type ClientCardValues } from "@/lib/clients";
 import { isStaff } from "@/lib/roles";
@@ -140,6 +142,32 @@ export async function draftIntakeFor(
   if (!model || !(await deps.takeQuota())) {
     return { status: "unavailable", message: ASSISTANT_UNAVAILABLE_MESSAGE, request, at: now() };
   }
+  const started = now();
   const result = await proposeIntake(request, model);
-  return intakeOutcome(result, today, request, now());
+  const finished = now();
+  logLlmCall(llmCallOf(result, finished - started));
+  return intakeOutcome(result, today, request, finished);
+}
+
+// Маршрут форми, з якої йде чернетка (шаблон, без параметрів).
+export const INTAKE_ROUTE = "/clients/new";
+
+// Рядок журналу llm.call для виклику моделі (WS11 B): модель, затримка, токени, стан і КОД причини збою.
+// Тексту звернення, промпту й відповіді моделі тут немає: їх не передаємо, а схема журналу їх і не пропустила б.
+export function llmCallOf(result: IntakeModelResult, latencyMs: number): LlmCall {
+  const common = {
+    requestId: crypto.randomUUID(),
+    route: INTAKE_ROUTE,
+    fallbackUsed: false, // одна модель, без ланцюжка (ADR 0003)
+    latencyMs,
+    promptVersion: INTAKE_PROMPT_VERSION,
+  };
+  if (!result.ok) return { ...common, model: PRODUCT_MODEL, state: "unavailable", errorKind: result.reason };
+  return {
+    ...common,
+    model: result.modelId,
+    state: result.extraction.status,
+    inputTokens: result.inputTokens,
+    outputTokens: result.outputTokens,
+  };
 }
