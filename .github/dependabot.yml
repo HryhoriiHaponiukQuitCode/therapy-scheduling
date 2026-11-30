@@ -45,6 +45,11 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: react-dom
         update-types: ["version-update:semver-major"]
+      # OpenSpec закріплено на 1.14.1 (devDependency = глобальний CLI тієї ж версії, AGENTS.md).
+      - dependency-name: "@fission-ai/openspec"
+      # 1.6.28+ вимагає peer typescript >= 6, а стек — TypeScript 5: npm install у Vercel падає (PR #71).
+      - dependency-name: "@vitest/eslint-plugin"
+        versions: [">=1.6.28"]
     open-pull-requests-limit: 5
 
   - package-ecosystem: github-actions
