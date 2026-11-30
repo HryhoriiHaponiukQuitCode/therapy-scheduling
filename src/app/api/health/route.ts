@@ -1,10 +1,12 @@
-// D0: публічна перевірка здоров'я проду — GET /api/health → { ok, sha, env, db, reason }.
+// D0: публічна перевірка здоров'я проду — GET /api/health → { ok, sha, env, appEnv, supabaseRef, db, reason }.
+// WS11: appEnv (змінна APP_ENV, на гілці staging — "staging") і supabaseRef (ref проєкту з NEXT_PUBLIC_SUPABASE_URL)
+// показують, яке це середовище і в яку базу воно ходить. Поля D0 не змінено.
 // Без секретів і без даних користувачів: коміт збірки (Vercel) і чи відповідає база (один дешевий запит публічним
 // ключем). Шлях — у PUBLIC_PATHS (src/lib/guest-route.ts), інакше proxy віддав би 307 на /login.
 // Читають: scripts/smoke.mjs, .github/workflows/smoke.yml і перевірка розгортань курсу.
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
-import { classifyDbProbe } from "@/lib/health";
+import { appEnvFrom, classifyDbProbe, supabaseRefFromUrl } from "@/lib/health";
 import type { Database } from "@/lib/supabase/database.types";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +15,8 @@ export async function GET() {
   // VERCEL_GIT_COMMIT_SHA є, коли у Vercel увімкнено «Automatically expose System Environment Variables» (типово так).
   const sha = process.env.VERCEL_GIT_COMMIT_SHA ?? "local";
   const env = process.env.VERCEL_ENV ?? "local";
+  const appEnv = appEnvFrom(process.env.APP_ENV);
+  const supabaseRef = supabaseRefFromUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
   let health: { db: "ok" | "down"; reason: string };
   try {
     // Звичайний supabase-js, не @/lib/supabase/server: перевірка не читає cookie відвідувача.
@@ -28,7 +32,7 @@ export async function GET() {
     health = { db: "down", reason: "exception" };
   }
   return NextResponse.json(
-    { ok: health.db === "ok", sha, env, ...health },
+    { ok: health.db === "ok", sha, env, appEnv, supabaseRef, ...health },
     { status: health.db === "ok" ? 200 : 503, headers: { "cache-control": "no-store" } },
   );
 }
