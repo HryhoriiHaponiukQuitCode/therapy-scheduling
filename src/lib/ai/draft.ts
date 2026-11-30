@@ -8,7 +8,7 @@ import { IntakeExtractionSchema, type IntakeExtraction } from "./schema";
 export type IntakeFailure = "invalid_output" | "rate_limited" | "timeout" | "provider_error";
 
 export type IntakeModelResult =
-  | { ok: true; extraction: IntakeExtraction; modelId: string }
+  | { ok: true; extraction: IntakeExtraction; modelId: string; inputTokens?: number; outputTokens?: number }
   | { ok: false; reason: IntakeFailure; message: string };
 
 export type IntakeOptions = { maxRetries?: number; timeoutMs?: number };
@@ -31,7 +31,13 @@ export async function proposeIntake(
       timeout: opts.timeoutMs ?? INTAKE_TIMEOUT_MS,
     });
     // result.output уже перевірено за схемою (інакше — NoObjectGeneratedError).
-    return { ok: true, extraction: result.output, modelId: result.response.modelId };
+    return {
+      ok: true,
+      extraction: result.output,
+      modelId: result.response.modelId,
+      inputTokens: result.usage.inputTokens,
+      outputTokens: result.usage.outputTokens,
+    };
   } catch (error) {
     const failure = classifyError(error);
     // Журнал сервера (Vercel): причина й код, щоб відрізнити 401 / 404 / 429 / 529 / таймаут. Тексту звернення,
