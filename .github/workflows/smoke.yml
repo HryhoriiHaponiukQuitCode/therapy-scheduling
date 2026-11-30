@@ -53,12 +53,17 @@ concurrency:
 
 jobs:
   prod:
-    # Поведінка — як у D0: розклад, ручний запуск без url, статус Vercel на main, production-подія Vercel.
+    # Поведінка — як у D0: розклад, ручний запуск без url, статус Vercel на HEAD main, production-подія Vercel.
+    # Статус — лише на поточному HEAD main (github.event.sha == github.sha; для події status GitHub ставить
+    # GITHUB_SHA = останній коміт гілки за замовчуванням). branches.* — гілки, що МІСТЯТЬ коміт, а не лише ті, де він
+    # HEAD: без цієї умови деплой старішого коміту (гілка staging, Redeploy старого preview) будив job prod, і той
+    # слав хибний алерт «прод показує інший коміт» (дріл #77, 2026-11-30). Тест: tests/smoke-workflow.test.ts.
     if: >-
       github.event_name == 'schedule' ||
       (github.event_name == 'workflow_dispatch' && inputs.url == '') ||
       (github.event_name == 'status' && github.event.context == 'Vercel' && github.event.state == 'success' &&
-       contains(github.event.branches.*.name, github.event.repository.default_branch)) ||
+       contains(github.event.branches.*.name, github.event.repository.default_branch) &&
+       github.event.sha == github.sha) ||
       (github.event_name == 'repository_dispatch' && github.event.client_payload.environment == 'production')
     runs-on: ubuntu-latest
     timeout-minutes: 6
