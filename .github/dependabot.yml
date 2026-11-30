@@ -10,7 +10,9 @@
 #   увімкнено Dependabot security updates (окремий перемикач).
 # - groups: дрібні оновлення приходять одним PR, а не десятком.
 # - ignore: Supabase CLI 3.x змінює поведінку команд (без --remote вони йдуть у локальну базу) — до demo day лишаємось
-#   на закріпленій 2.x, тому мажорне оновлення пакета supabase не пропонуємо.
+#   на закріпленій 2.x, тому мажорне оновлення пакета supabase не пропонуємо. Так само без мажорних оновлень стеку з
+#   AGENTS.md («не оновлювати без ADR»): typescript (7 не перевірено), eslint (10 не перевірено), @types/node (Node 24.x),
+#   next, eslint-config-next, react, react-dom.
 # - github-actions: Dependabot оновлює дії, закріплені за SHA, разом із коментарем версії (# vX.Y.Z).
 #   Для цієї екосистеми cooldown підтримує лише default-days.
 # Перевірка: Insights → Dependency graph → Dependabot (останній запуск) або вкладка Pull requests (автор dependabot).
@@ -28,6 +30,20 @@ updates:
         update-types: [minor, patch]
     ignore:
       - dependency-name: supabase
+        update-types: ["version-update:semver-major"]
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: eslint
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: next
+        update-types: ["version-update:semver-major"]
+      - dependency-name: eslint-config-next
+        update-types: ["version-update:semver-major"]
+      - dependency-name: react
+        update-types: ["version-update:semver-major"]
+      - dependency-name: react-dom
         update-types: ["version-update:semver-major"]
     open-pull-requests-limit: 5
 
